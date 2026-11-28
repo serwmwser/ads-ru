@@ -8,6 +8,40 @@
   var codeForm = document.getElementById('code-form');
   if (!loginForm || !codeForm) return;
 
+  /* hm-gate: режим «вход через HiMeet» (ADS_AUTH=hm на сервере). В режиме phone ничего не меняется. */
+  (function () {
+    var cfg = window.ADS_CONFIG || {};
+    fetch((cfg.api || '') + '/api/auth/mode', { credentials: 'include' })
+      .then(function (r) { return r.json(); })
+      .then(function (m) {
+        if (!m || m.mode !== 'hm' || !/^https:\/\//.test(m.himeet || '')) return;
+        var base = m.himeet.replace(/\/+$/, '');
+        loginForm.hidden = true;
+        codeForm.hidden = true;
+        var h = document.querySelector('main h1');
+        if (h) h.textContent = 'Вход через профиль HiMeet';
+        var lead = document.querySelector('main .lead');
+        if (lead) lead.textContent = 'Отдельная регистрация на доске не нужна: войдите с профилем HiMeet.';
+        var box = document.createElement('div');
+        var p = document.createElement('p');
+        p.style.cssText = 'margin:0 0 16px;line-height:1.6';
+        p.textContent = 'Нет профиля? Создайте его на HiMeet за минуту, затем откройте доску из раздела «Объявления → Россия».';
+        box.appendChild(p);
+        function btn(text, href, cls, mb) {
+          var a = document.createElement('a');
+          a.className = 'btn ' + cls;
+          a.href = href;
+          a.textContent = text;
+          a.style.cssText = 'width:100%;height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;margin-bottom:' + mb;
+          box.appendChild(a);
+        }
+        btn('Войти через HiMeet', base + '/ads/', 'btn-primary', '10px');
+        btn('Создать профиль на HiMeet', base + '/', 'btn-ghost', '0');
+        loginForm.parentNode.insertBefore(box, loginForm);
+      })
+      .catch(function () {});
+  })();
+
   var BASE = document.documentElement.getAttribute('data-base') || '';
   var ru = A.market === 'ru';
   var $ = function (id) { return document.getElementById(id); };
