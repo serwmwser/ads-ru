@@ -172,7 +172,7 @@ export const adsRoutes = [
     return {
       ad: {
         ...card(row), description: extra.description, seller: extra.display_name,
-        phone: extra.show_phone ? extra.contact_phone : '',
+        phone: extra.show_phone && !/^(email|hm):/.test(String(extra.contact_phone || '')) ? extra.contact_phone : '',
         photos: photos.rows.map(x => x.url), own,
         reject_reason: own || isStaff(user) ? extra.reject_reason : ''
       }
@@ -198,7 +198,7 @@ export const adsRoutes = [
         `INSERT INTO ads(user_id, slug, title, description, price_kopeks, category, city, region_code, city_id, contact_phone, show_phone, status, published_at)
          VALUES ($1, '', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
         [user.id, d.title, d.description, d.price_kopeks, d.category, d.city, d.region, d.city_id,
-         (String(user.phone).startsWith('email:') ? '' : user.phone), d.show_phone, status, status === 'published' ? nowSql() : null]);
+         (/^(email|hm):/.test(String(user.phone)) ? '' : user.phone), d.show_phone, status, status === 'published' ? nowSql() : null]);
       const adId = ins.rows[0].id;
       await c.query('UPDATE ads SET slug = $1 WHERE id = $2', [(slugify(d.title) || 'ad') + '-' + adId, adId]);
       await savePhotos(c, adId, d.photos);
