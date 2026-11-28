@@ -3,6 +3,7 @@ import { serve } from './http.js';
 import { env, BACKEND_DIR } from './util.js';
 import { q } from './db.js';
 import { authRoutes } from './auth.js';
+import { himeetRoutes, authRoutesFor } from './auth-himeet.js';
 import { paymentRoutes } from './payments.js';
 import { adsRoutes, seedGeo } from './ads.js';
 import { adminRoutes } from './admin.js';
@@ -20,7 +21,8 @@ const routes = [
     await q('SELECT 1');
     return { ok: true, db: 'up', driver: 'sqlite', env: env('APP_ENV', 'development') };
   }],
-  ...authRoutes,
+  ...authRoutesFor(authRoutes),
+  ...himeetRoutes,
   ...(profile.payments === 'stripe' ? stripeRoutes : paymentRoutes),
   ...adsRoutes,
   ...adminRoutes,
