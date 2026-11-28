@@ -25,7 +25,7 @@
       tariffs: 'Тарифы', buy: 'Купить', buySbp: 'Оплатить через СБП', history: 'История платежей', noPays: 'Платежей пока нет',
       date: 'Дата', service: 'Услуга', amount: 'Сумма', status: 'Статус',
       pay_paid: 'Оплачено', pay_pending: 'Ожидает', pay_canceled: 'Отменено', pay_amount_mismatch: 'Ошибка суммы',
-      settings: 'Личные данные', name: 'Имя в профиле', saveBtn: 'Сохранить', nameSaved: 'Имя сохранено',
+      viaHm: 'Профиль HiMeet', hmTitle: 'Вход через HiMeet', hmText: 'Отдельный пароль и SMS не нужны. Ник и аватар HiMeet меняются в профиле HiMeet.', hmLink: 'Открыть профиль HiMeet', dataTitle: 'Ваши данные', dataText: 'Все ваши объявления, платежи и избранное одним файлом.', dataBtn: 'Скачать мои данные', exported: 'Файл скачан', settings: 'Личные данные', name: 'Имя в профиле', saveBtn: 'Сохранить', nameSaved: 'Имя сохранено',
       danger: 'Удаление аккаунта', dangerText: 'Действие необратимо: объявления будут сняты, сообщения удалены, персональные данные обезличены.',
       dangerBtn: 'Удалить аккаунт навсегда', typeWord: 'УДАЛИТЬ', typeAsk: 'Для подтверждения введите слово УДАЛИТЬ', accountDeleted: 'Аккаунт удалён',
       logout: 'Вы вышли из аккаунта', loadError: 'Не удалось загрузить данные: ',
@@ -45,7 +45,7 @@
       tariffs: 'Plans', buy: 'Buy', buySbp: 'Pay via SBP', history: 'Payment history', noPays: 'No payments yet',
       date: 'Date', service: 'Item', amount: 'Amount', status: 'Status',
       pay_paid: 'Paid', pay_pending: 'Pending', pay_canceled: 'Canceled', pay_amount_mismatch: 'Amount error',
-      settings: 'Personal data', name: 'Display name', saveBtn: 'Save', nameSaved: 'Name saved',
+      viaHm: 'HiMeet profile', hmTitle: 'Signed in with HiMeet', hmText: 'No separate password or SMS needed. Your HiMeet nickname and avatar are changed in your HiMeet profile.', hmLink: 'Open HiMeet profile', dataTitle: 'Your data', dataText: 'All your listings, payments and favorites in one file.', dataBtn: 'Download my data', exported: 'File downloaded', settings: 'Personal data', name: 'Display name', saveBtn: 'Save', nameSaved: 'Name saved',
       danger: 'Delete account', dangerText: 'This cannot be undone: listings are removed, messages deleted, personal data anonymized.',
       dangerBtn: 'Delete account forever', typeWord: 'DELETE', typeAsk: 'Type DELETE to confirm', accountDeleted: 'Account deleted',
       logout: 'You have signed out', loadError: 'Could not load data: ',
@@ -78,6 +78,7 @@
   var content = $('.profile-content');
 
   function ident(u) {
+    if (u.via === 'himeet') return t('viaHm');
     if (u.email) return u.email;
     if (u.phone && String(u.phone).indexOf('email:') !== 0) return u.phone;
     return '';
@@ -182,7 +183,7 @@
       '<div data-photos style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px"></div>' +
       '<input type="file" data-photo-input accept="image/jpeg,image/png,image/webp" multiple hidden>' +
       '<div><button type="button" class="btn btn-sm" data-photo-add>' + esc(t('addPhoto')) + '</button></div></div>';
-    var phoneField = A.market === 'ru'
+    var phoneField = A.market === 'ru' && !(summary && summary.user && summary.user.via === 'himeet')
       ? '<div class="form-group form-full"><label><input type="checkbox" name="show_phone"' + (ad && ad.phone ? ' checked' : '') + '> ' + esc(t('showPhone')) + '</label></div>' : '';
 
     content.insertAdjacentHTML('beforeend', banner +
@@ -310,6 +311,57 @@
     });
   }
 
+  /* ---------- Блоки настроек: вход через HiMeet и выгрузка данных ---------- */
+  function buildExtras(u) {
+    var box = 'margin-top:24px;padding:16px;border:1px solid var(--line);border-radius:14px';
+    var html = '';
+    if (u.via === 'himeet') {
+      html += '<div style="' + box + '"><h3 style="margin:0 0 6px">' + esc(t('hmTitle')) + '</h3>' +
+        '<p style="margin:0 0 12px;color:var(--muted)">' + esc(t('hmText')) + '</p>' +
+        '<a class="btn" id="hm-link" href="https://himeet.online/u/" target="_blank" rel="noopener">' + esc(t('hmLink')) + ' ↗</a></div>';
+    }
+    html += '<div style="' + box + '"><h3 style="margin:0 0 6px">' + esc(t('dataTitle')) + '</h3>' +
+      '<p style="margin:0 0 12px;color:var(--muted)">' + esc(t('dataText')) + '</p>' +
+      '<button class="btn" id="export-data">' + esc(t('dataBtn')) + '</button></div>';
+    return html;
+  }
+
+  function downloadMyData() {
+    var tok = '';
+    try { tok = localStorage.getItem('ads.token.v1') || ''; } catch (e) {}
+    var cfg = window.ADS_CONFIG || {};
+    var headers = tok ? { Authorization: 'Bearer ' + tok } : {};
+    return fetch((cfg.api || '') + '/api/profile/export', { credentials: 'include', headers: headers })
+      .then(function (r) { if (!r.ok) throw new Error('Ошибка ' + r.status); return r.blob(); })
+      .then(function (b) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = 'my-data.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+  }
+
+  function wireExtras() {
+    var hl = $('#hm-link');
+    if (hl) {
+      var cfg = window.ADS_CONFIG || {};
+      fetch((cfg.api || '') + '/api/auth/mode').then(function (r) { return r.json(); }).then(function (m) {
+        if (m && m.himeet && /^https:\/\//.test(m.himeet)) hl.href = m.himeet.replace(/\/+$/, '') + '/u/';
+      }).catch(function () {});
+    }
+    var ex = $('#export-data');
+    if (ex) ex.addEventListener('click', function () {
+      ex.disabled = true;
+      downloadMyData()
+        .then(function () { toast(t('exported')); })
+        .catch(function (er) { toast(er.message, 'err'); })
+        .then(function () { ex.disabled = false; });
+    });
+  }
+
   /* ---------- Настройки ---------- */
   function renderSettings() {
     var u = summary.user || {};
@@ -317,8 +369,9 @@
       '<div style="max-width:600px"><h2 style="font-size:20px;margin-bottom:16px">' + esc(t('settings')) + '</h2>' +
       '<div class="form-grid"><div class="form-group form-full"><label>' + esc(t('name')) + '</label><input id="set-name" maxlength="40" value="' + esc(u.display_name || '') + '"></div></div>' +
       '<div class="form-actions" style="margin-top:16px"><button class="btn" id="save-settings">' + esc(t('saveBtn')) + '</button></div>' +
-      '<div class="danger-zone"><h3>' + esc(t('danger')) + '</h3><p>' + esc(t('dangerText')) + '</p>' +
+      buildExtras(u) + '<div class="danger-zone"><h3>' + esc(t('danger')) + '</h3><p>' + esc(t('dangerText')) + '</p>' +
       '<button class="btn" id="delete-account" style="background:var(--danger);color:#fff;border-color:var(--danger)">' + esc(t('dangerBtn')) + '</button></div></div>');
+    wireExtras();
     $('#save-settings').addEventListener('click', async function () {
       var name = $('#set-name').value.trim();
       try {
