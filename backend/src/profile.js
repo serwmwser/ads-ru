@@ -4,7 +4,8 @@ import { requireAuth } from './auth.js';
 import { adLimit } from './ads.js';
 
 const emailOf = (phone) => (String(phone).startsWith('email:') ? String(phone).slice(6) : '');
-const phoneOf = (phone) => (String(phone).startsWith('email:') ? '' : phone);
+const phoneOf = (phone) => (/^(email|hm):/.test(String(phone)) ? '' : phone);
+const viaOf = (phone) => (String(phone).startsWith('hm:') ? 'himeet' : '');
 
 export const profileRoutes = [
   ['GET', '/api/profile/summary', async (ctx) => {
@@ -15,7 +16,7 @@ export const profileRoutes = [
         WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > $2) AND quantity > 0`,
       [user.id, nowSql()]);
     return {
-      user: { id: user.id, display_name: user.display_name, email: emailOf(user.phone), phone: phoneOf(user.phone), role: user.role },
+      user: { id: user.id, display_name: user.display_name, email: emailOf(user.phone), phone: phoneOf(user.phone), role: user.role, via: viaOf(user.phone) },
       limit: await adLimit(user.id),
       used: Number(used.rows[0].n),
       entitlements: ent.rows
