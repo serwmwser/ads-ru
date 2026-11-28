@@ -72,12 +72,15 @@ export const himeetRoutes = [
       const token = randomToken();
       await q('INSERT INTO sessions(token_hash, user_id, user_agent, expires_at) VALUES ($1, $2, $3, $4)',
         [sha256(token), user.id, String(ctx.headers['user-agent'] || '').slice(0, 200), plusDaysSql(SESSION_DAYS)]);
-      res.writeHead(302, {
-        'Location': '/',
+      // Фронт доски хранит вход в localStorage (ads.token.v1), поэтому кладём токен туда и идём на главную.
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
         'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400),
         'Cache-Control': 'no-store'
       });
-      res.end();
+      res.end('<!doctype html><meta charset="utf-8"><title>Вход…</title>'
+        + '<script>try{localStorage.setItem("ads.token.v1","' + token + '")}catch(e){}location.replace("/")</script>'
+        + '<noscript><a href="/">Продолжить</a></noscript>');
     } catch (e) {
       if (!(e instanceof HttpError)) console.error(e);
       failPage(res, e.status || 500, e.status ? e.message : 'Внутренняя ошибка');
