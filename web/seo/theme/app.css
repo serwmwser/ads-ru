@@ -216,3 +216,21 @@ footer a:hover{color:var(--tang)}
   .frow{grid-template-columns:1fr}.hdr-act .btn-primary{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rev{opacity:1;transform:none}}
+
+/* mobile header fix */
+@media(max-width:700px){
+  .hdr-in{padding:0 12px;gap:8px}
+  .brand{min-width:0;gap:8px;font-size:16px}
+  .brand svg{width:30px;height:30px}
+  .brand span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .brand small{display:none}
+  .nav{display:none}
+  .hdr-act{margin-left:auto;flex:none;gap:6px}
+  .hdr-act .icon-btn{width:40px;padding:0;justify-content:center}
+  .hdr-act .icon-btn span{display:none}
+  .hdr-act .btn{height:40px;padding:0 12px;font-size:14px;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .burger{display:inline-flex}
+}
+@media(max-width:360px){
+  .brand span{display:none}
+}
